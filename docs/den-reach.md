@@ -275,6 +275,7 @@
 | aspect | OS の分 | home の分 | 備考 |
 |---|---|---|---|
 | `strata/core` | ○ | ○ |  |
+| `strata/fonts` | ○ | ○ |  |
 | `strata/git` | - | ○ |  |
 | `strata/shell` | - | ○ |  |
 | `strata/ssh` | - | ○ |  |
@@ -283,11 +284,19 @@
 
 実際に入ったパッケージ (`home.packages`。土台だけの機械・home との差。名前だけで、版は載せない):
 
+- `code`
+- `dummy-fc-dir1`
+- `dummy-fc-dir2`
 - `eza`
 - `fzf`
 - `git`
 - `nix-zsh-completions`
+- `noto-fonts`
+- `noto-fonts-cjk-sans`
+- `noto-fonts-cjk-serif`
+- `noto-fonts-color-emoji`
 - `starship`
+- `udev-gothic-nf`
 - `wezterm`
 - `zsh`
 

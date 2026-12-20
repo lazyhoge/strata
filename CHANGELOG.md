@@ -9,8 +9,9 @@
 
 - `strata.hostOs` に `"darwin"` を足しました。darwin では `/etc/NIXOS` が無いことと `uname` が Darwin であることを適用の最初に見ます。Linux だけの部品 (D-Bus の読み直しの手順) は darwin の home には入りません。`nixos`・`genericLinux` の home の生成物は変わりません (確かめた)
 - `strata.core` に nix-darwin の分 (`den/_core/darwin/`) を足しました。nix-darwin の機械も `strata.host.provides` を宣言でき、印 `/etc/strata/host.json` を置きます (nixpkgs の版は nix-darwin の `system.nixpkgsRelease`・`system.nixpkgsVersion`)。`strata.users`・ログイン画面の項目・flakes の有効化は NixOS だけです。`strata.host.provides` の宣言は `den/_core/provides-option.nix` に移し、NixOS と nix-darwin が同じものを読みます
-- 機能 `strata.vscode` を足しました。VS Code の設定と拡張・Linux の Copilot の手当ては `strata.desktop-apps` から移り、`strata.desktop-apps` は includes で `strata.vscode` を持ちます (`strata.desktop-apps` を選んでいる flake は何も変えなくてよく、例の home の drvPath は変わりません)。macOS の home は `strata.vscode` だけを選べます (本体を Homebrew に任せるなら `programs.vscode.package = null;`)
+- 機能 `strata.vscode` を足しました。VS Code の設定と拡張・Linux の Copilot の手当ては `strata.desktop-apps` から移り、`strata.desktop-apps` は includes で `strata.vscode` を持ちます (`strata.desktop-apps` を選んでいる flake は何も変えなくてよく、例の home の drvPath は変わりません)。macOS の home は `strata.vscode` だけを選べます (本体を Homebrew に任せるなら `strata.vscode.externalCode`)
 - `strata.ssh` の zsh の SSH_AUTH_SOCK の受付 (gcr) は Linux のときだけ入ります
+- `strata.vscode.externalCode` を足しました。home-manager の外 (Homebrew の cask など) で入れた VS Code の `code` コマンドの場所を書くと、その `code` を呼ぶ薄い包みを `programs.vscode.package` に渡します。home-manager が `code` で拡張の一覧 (extensions.json) を作り直すので、Nix で置いた拡張が VS Code に読まれます。`programs.vscode.package = null;` は assertion で止まります (拡張の一覧が作り直されず、Nix で置いた拡張を VS Code が読まないため)。Linux の home の生成物は変わりません (確かめた)。macOS の home は `strata.fonts` も選べます (`strata.wezterm` が名指しするフォントを入れます。無いと WezTerm が設定エラーの窓を出します)
 - 例に macOS の home (`example-mac-user@example-mac`、aarch64-darwin) と、検査 `eval-home-darwin` を足しました
 
 ### 直したもの (VS Code の Copilot)

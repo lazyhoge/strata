@@ -35,7 +35,7 @@ den 版は v0.20.0 に固定 (`flake.nix` の `den.url`)。動く tag を追わ�
 | `specialArgs`・`osConfig`・`user-aspects` を使わない | den-shape (文字列の検査) |
 | 機械ごとの値 (ホスト名・ハード・秘密の置き場) は、その機械の aspect にだけ書く | 検査なし (公開の木の私的な値は gitleaks が見る) |
 | ユーザは aspect を 1 つ持ち、機能はそこに 1 回だけ並べる。機械ごとの差は `<ユーザ>@<機械>` の aspect に足す | 検査なし |
-| OS の種類の分け方: `strata.hostOs` は `nixos`・`genericLinux`・`darwin`。機能の中で OS の種類 (`pkgs.stdenv.hostPlatform.isLinux` など) による分岐はしてよい (機械・ユーザの名前での分岐は禁止)。darwin の home が選べるのは、darwin で評価できる機能 (core・shell・git・ssh・wezterm・vscode)。Linux だけの機能 (hyprland など) は選ばない | 検査 `eval-home-darwin` (例の home `example-mac-user@example-mac`) |
+| OS の種類の分け方: `strata.hostOs` は `nixos`・`genericLinux`・`darwin`。機能の中で OS の種類 (`pkgs.stdenv.hostPlatform.isLinux` など) による分岐はしてよい (機械・ユーザの名前での分岐は禁止)。darwin の home が選べるのは、darwin で評価できる機能 (core・shell・git・ssh・wezterm・vscode・fonts)。Linux だけの機能 (hyprland など) は選ばない | 検査 `eval-home-darwin` (例の home `example-mac-user@example-mac`) |
 | 機能の中身は `nixos`・`homeManager` に **無条件で** 書く。`enable` の option と `mkIf cfg.enable` を作らない | 検査なし (書かないと、並べただけでは効かない) |
 | 機能の値の option (`strata.git.signingKey` など、`enable` 以外) は、その機能の class の module の中で、ふつうの module の option として宣言する (den の settings の型は使わない) | 検査なし |
 | 仕組みの口 (`strata.host.provides`・`requires`・`provisioners`・`sessionEntries`・`users`・`hostOs`) は `strata.core` が宣言する。機能が core のファイルを自分で `imports` しない | core-alone (仕組みは中身を知らない) |

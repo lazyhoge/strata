@@ -450,7 +450,7 @@
             '';
 
           # macOS (aarch64-darwin) の home (den/example.nix の example-mac-user@example-mac) が評価できる (Linux の drvPath まで。ビルドはしない)。
-          # darwin では Linux だけの部品 (systemd の D-Bus の読み直し・gcr の SSH_AUTH_SOCK) が入らず、home の場所が /Users になり、VS Code 本体を home-manager が入れない
+          # darwin では Linux だけの部品 (systemd の D-Bus の読み直し・gcr の SSH_AUTH_SOCK) が入らず、home の場所が /Users になり、VS Code 本体を home-manager が入れない (外の code を呼ぶ包みを渡し、拡張の一覧を作り直させる)。WezTerm のフォントは home に入る
           eval-home-darwin =
             let
               h = exHomes."example-mac-user@example-mac";
@@ -459,7 +459,14 @@
                 "strata.hostOs が darwin" = c.strata.hostOs == "darwin";
                 "home の場所が /Users" = c.home.homeDirectory == "/Users/example-mac-user";
                 "D-Bus の読み直しの手順が無い" = !(c.home.activation ? strataReloadUserDbus);
-                "VS Code 本体は入れない (package = null)" = c.programs.vscode.enable && c.programs.vscode.package == null;
+                "VS Code の拡張の一覧を作り直す仕組みがある" = homeLib.any (
+                  n: homeLib.hasSuffix ".vscode/extensions/.extensions-immutable.json" n
+                ) (homeLib.attrNames c.home.file);
+                "VS Code 本体 (nixpkgs の vscode) は入れない" =
+                  !(homeLib.any (p: homeLib.getName p == "vscode") c.home.packages);
+                "WezTerm のフォント (UDEV Gothic NF) が home にある" = homeLib.any (
+                  p: homeLib.getName p == "udev-gothic-nf"
+                ) c.home.packages;
                 "zsh に gcr の SSH_AUTH_SOCK の受付が無い" = !(homeLib.hasInfix "gcr" c.programs.zsh.envExtra);
                 "strata-setup-host が入らない" = !(homeLib.any (p: homeLib.getName p == "strata-setup-host") c.home.packages);
                 "system が darwin" = h.pkgs.stdenv.hostPlatform.isDarwin;

@@ -71,7 +71,7 @@ nix run .#switch
 ひな形の既定は組 `strata.cli` (端末だけ) です。Hyprland のデスクトップを使うなら、`den/home.nix` の includes に `strata.desktop-hyprland` を足し (ひな形のコメントを外す)、
 Ubuntu では `sudo strata-setup-host` を 1 回打ちます (GPU の初回設定とログイン画面の項目。「[層の間の約束](#層の間の約束-os-の側が用意するもの)」)。
 `den/home.nix` の `strata.hostOs` は、この home を当てる OS が NixOS なら `nixos`、Ubuntu など NixOS 以外なら `genericLinux` です (ひな形の既定は `genericLinux`)。
-macOS (nix-darwin を使う Mac も、home-manager だけの Mac も) の home は `darwin` です。Mac では `strata.core`・`strata.shell`・`strata.git`・`strata.ssh`・`strata.wezterm`・`strata.vscode` が評価でき (見本: `den/example.nix` の `example-mac-user@example-mac`)、Hyprland など Linux だけの機能は選びません。nix-darwin の機械も機械の aspect に `strata.core` を並べると、`strata.host.provides` を宣言でき、印 `/etc/strata/host.json` を置きます (ログイン画面の項目・`strata.users` は NixOS だけ)。VS Code 本体を Homebrew に任せるなら、home の側で `programs.vscode.package = null;` と書きます
+macOS (nix-darwin を使う Mac も、home-manager だけの Mac も) の home は `darwin` です。Mac では `strata.core`・`strata.shell`・`strata.git`・`strata.ssh`・`strata.wezterm`・`strata.vscode`・`strata.fonts` が評価でき (見本: `den/example.nix` の `example-mac-user@example-mac`)、Hyprland など Linux だけの機能は選びません。nix-darwin の機械も機械の aspect に `strata.core` を並べると、`strata.host.provides` を宣言でき、印 `/etc/strata/host.json` を置きます (ログイン画面の項目・`strata.users` は NixOS だけ)。VS Code 本体を Homebrew に任せるなら、home の側で `strata.vscode.externalCode` に `code` コマンドの場所を書きます (`programs.vscode.package = null;` では、Nix で置いた拡張を VS Code が読まないので、assertion で止まります)
 
 Nix を入れるところから、GPU・zsh・ログイン画面の設定までは「[NixOS 以外 (Ubuntu) で使う](#nixos-以外-ubuntu-で使う)」を見てください。
 
@@ -178,7 +178,7 @@ den の aspect が、機能 (`den/features/<名前>.nix`) と組 (`den/profiles/
 | `strata.ssh` | home | `programs.ssh` の共通の設定 (`AddKeysToAgent`・github.com のみ)。agent は GNOME の gcr-ssh-agent を使い、`SSH_AUTH_SOCK` を zsh にも届ける |
 | `strata.devtools` | home | direnv (nix-direnv)・glab・端末の道具 (ripgrep・fd・bat・jq・btop・gh・zoxide)・neovim (`EDITOR`・`vi`・`vim`)。デスクトップには依存しない |
 | `strata.desktop-apps` | home | 画面のアプリ。drawio・remmina。VS Code は `strata.vscode` を includes で持つ。wireshark は OS の側 (`strata.wireshark`) |
-| `strata.vscode` | home | VS Code の設定と拡張 (direnv を含む)。macOS の home も選べる (本体を Homebrew に任せるなら `programs.vscode.package = null;`)。Linux では Copilot が OpenSSL 3 を見つけられる手当てが入る |
+| `strata.vscode` | home | VS Code の設定と拡張 (direnv を含む)。macOS の home も選べる (本体を Homebrew に任せるなら `strata.vscode.externalCode` に `code` の場所を書く)。Linux では Copilot が OpenSSL 3 を見つけられる手当てが入る |
 | `strata.wezterm` | home | WezTerm (日本語フォント) |
 | `strata.browser` | home | Vivaldi (Wayland ネイティブ・fcitx5 で日本語入力。unfree) |
 

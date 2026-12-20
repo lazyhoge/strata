@@ -105,7 +105,7 @@ in
 
   # --- home (macOS) ---------------------------------------------------------
   # macOS (aarch64-darwin) の単独の home。Linux 用の機能 (Hyprland など) を持つユーザの aspect とは別のユーザにする (ユーザの aspect は名前で決まるので、
-  # 同じユーザ名だと全部の home に届く)。選ぶのは darwin でも評価できる機能だけ (core・shell・git・ssh・wezterm・vscode)。
+  # 同じユーザ名だと全部の home に届く)。選ぶのは darwin でも評価できる機能だけ (core・shell・git・ssh・wezterm・vscode・fonts)。
   # OS の側 (nix-darwin の機械) は無い単独の home なので、strata.hostOs = "darwin" だけを home の aspect に書く。
   den.homes.aarch64-darwin."${macUsername}@example-mac" = { };
   den.aspects."${macUsername}@example-mac".homeManager.strata.hostOs = "darwin";
@@ -118,6 +118,7 @@ in
       strata.ssh
       strata.wezterm
       strata.vscode
+      strata.fonts
     ];
     homeManager =
       { config, ... }:
@@ -128,8 +129,8 @@ in
           name = "Example Mac User";
           email = "mac-user@example.invalid";
         };
-        # VS Code 本体は Homebrew に任せる (設定と拡張だけ home-manager)
-        programs.vscode.package = null;
+        # VS Code 本体は Homebrew に任せる (設定と拡張だけ home-manager。home-manager はこの code で拡張の一覧を作り直す)
+        strata.vscode.externalCode = "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code";
       };
   };
 }

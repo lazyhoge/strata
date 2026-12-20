@@ -1,4 +1,6 @@
 # 機能 wezterm (aspect strata.wezterm): 端末 wezterm。home の分はユーザの aspect が選ぶ。
+# 名指しするフォント (UDEV Gothic NF など) は strata.fonts が入れる。Linux の画面の profile は両方を持つ。
+# macOS の home も strata.fonts を選ぶ (無いと WezTerm が起動のたびに設定エラーの窓を出す)。
 { lib, ... }:
 {
   strata.wezterm.homeManager = {
