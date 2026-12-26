@@ -133,6 +133,8 @@ pkgs.testers.runNixOSTest {
           machine.wait_until_succeeds("systemctl is-active udisks2.service", timeout=60)
           machine.wait_until_succeeds(as_user("env XDG_RUNTIME_DIR=/run/user/" + uid + " systemctl --user is-active gcr-ssh-agent.socket"), timeout=60)
 
+      ${builtins.readFile ./hyprland-binds.py}
+
       with subtest("セッションの判定 (tests/session/verify.sh)"):
           code, out = machine.execute(as_user(verify + " 2>&1"))
           print(out)

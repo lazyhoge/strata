@@ -180,6 +180,9 @@
             );
             "strata.host.requires が hyprland だけ" = h.config.strata.host.requires == [ "hyprland" ];
             "端末の既定が kitty" = h.config.home.sessionVariables.TERMINAL == "kitty";
+            "Hyprland の設定は Lua で、hyprspace が hl.plugin.load で読まれる" =
+              h.config.wayland.windowManager.hyprland.configType == "lua"
+              && homeLib.hasInfix "/lib/libhyprspace.so\")\n" h.config.wayland.windowManager.hyprland.extraConfig;
           };
         };
         # 値の口 (カーソルの大きさ・waybar の CSS) が生成物に出ること。上に重ねる書き方 (extraConfig の順・waybar のモジュールの位置・rofi の端末の上書き) が効くこと
@@ -193,9 +196,9 @@
             in
             {
               "カーソルの大きさが env・hyprctl・pointerCursor・dconf に出る" =
-                homeLib.hasInfix "env = XCURSOR_SIZE,48\n" conf
-                && homeLib.hasInfix "env = HYPRCURSOR_SIZE,48\n" conf
-                && homeLib.hasInfix "hyprctl setcursor Nordzy-cursors 48\n" conf
+                homeLib.hasInfix "hl.env(\"XCURSOR_SIZE\", \"48\")\n" conf
+                && homeLib.hasInfix "hl.env(\"HYPRCURSOR_SIZE\", \"48\")\n" conf
+                && homeLib.hasInfix "exec_once(\"hyprctl setcursor Nordzy-cursors 48\")\n" conf
                 && hc.home.pointerCursor.size == 48
                 && hc.dconf.settings."org/gnome/desktop/interface".cursor-size == 48;
               "waybar の CSS の末尾に足される" =
@@ -211,9 +214,9 @@
                   "custom/powermenu"
                   "tray"
                 ];
-              "既定の順の塊は monitor= の後・monitors.conf を読む前に入る" =
-                homeLib.hasInfix "monitor=,preferred,auto,1\n# tuned-monitor\n# nwg-displays" conf;
-              "mkAfter の塊は末尾に入る" = homeLib.hasSuffix "resizewindow\n\n# tuned-after" conf;
+              "既定の順の塊は既定の monitor の後・monitors.lua を読む前に入る" =
+                homeLib.hasInfix "position = \"auto\", scale = 1 })\n\n-- tuned-monitor\n-- nwg-displays" conf;
+              "mkAfter の塊は末尾に入る" = homeLib.hasSuffix "hl.dsp.window.resize(), { mouse = true })\n\n-- tuned-after" conf;
               "rofi の端末を上書きできる" = hc.programs.rofi.terminal == "tuned-terminal";
             };
         };
@@ -265,6 +268,9 @@
               }).config.home.packages;
         };
 
+      # 生成した Hyprland の設定を --verify-config にかける検査 (tests/hyprland-verify-config.nix)
+      hyprlandVerify = import ./tests/hyprland-verify-config.nix { inherit pkgs; };
+
       # den の作法の道具 (形の検査・届き方の検査・ひな形。den-tools/)。strata 自身も、使う側と同じものを使う
       denTools = import ./den-tools inputs {
         inherit pkgs;
@@ -285,6 +291,11 @@
         # den の作法を守らせる道具 (形の検査・届き方の検査・ひな形)。使う側も自分の den/ に使える (den-tools/default.nix)
         denTools = import ./den-tools inputs;
         inherit denBasePackages;
+        # 生成した Hyprland の設定 (Lua) を、その世代の Hyprland の --verify-config にかける検査 (tests/hyprland-verify-config.nix)。
+        # 使う側も自分の home に使える: (inputs.strata.lib.hyprlandVerifyConfig { inherit pkgs; }).verify "名前" 評価した home
+        hyprlandVerifyConfig = import ./tests/hyprland-verify-config.nix;
+        # VM の試験に差し込む Python (キーを実際に送って bind・windowrule・Hyprspace を見る。使う側の VM の試験も使える)
+        hyprlandBindsTestScript = builtins.readFile ./tests/hyprland-binds.py;
       };
 
       # 使う側の flake が、den の評価に足す module (den-module.nix)。default は 1 行で足りる形 (README の「使い方」)
@@ -322,6 +333,7 @@
                 runtimeInputs = with pkgs; [
                   wtype
                   zenity
+                  jq
                 ];
                 text = ''exec bash ${./tests/session/verify.sh} "$@"'';
               }
@@ -375,6 +387,15 @@
               ''
             else
               throw "den の検査そのものの試験が落ちた:\n${homeLib.concatStringsSep "\n" denTools.selftest.problems}";
+        }
+        // {
+          # 生成した Hyprland の設定 (Lua) が、その世代の Hyprland の --verify-config を通る (読めない設定のまま適用されるのを防ぐ。
+          # 理由と、プラグインの扱い・サンドボックスでの走らせ方は tests/hyprland-verify-config.nix)。
+          # 組 desktop-hyprland・値の口と上に重ねる書き方を入れた home (hyprland-tuned) の 2 つ
+          hyprland-config-desktop-hyprland = hyprlandVerify.verify "desktop-hyprland" homesT."alice@home-desktop-hyprland";
+          hyprland-config-tuned = hyprlandVerify.verify "tuned" homesT."alice@home-hyprland-tuned";
+          # 検査そのものの試験 (壊した設定を落とす・正しい設定は通す)
+          hyprland-config-selftest = hyprlandVerify.selftest homesT."alice@home-desktop-hyprland".config.wayland.windowManager.hyprland.finalPackage;
         }
         // {
           # VS Code 本体に入っている Copilot の実行部品 (copilot-sdk の runtime.node) が、OpenSSL 3 を見つけられる。

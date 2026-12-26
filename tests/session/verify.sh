@@ -40,6 +40,10 @@ ok() {
 # 待たない版 (待っても変わらない項目)
 ok_now() { WAIT=1 ok "$@"; }
 
+# Hyprland (Lua の設定) に、シェルのコマンドを走らせる。Lua のとき hyprctl dispatch は hl.dispatch(<式>) として評価される
+# (hyprlang の時代の「hyprctl dispatch exec …」「hyprctl keyword …」は通らない。0.55・0.57 とも)
+hl_exec() { hyprctl dispatch "hl.dsp.exec_cmd([==[$1]==])"; }
+
 pid="$(pgrep -u "$user" -f '[H]yprland --watchdog' | head -1)"
 envof() { tr '\0' '\n' < "/proc/$pid/environ" | grep "^$1=" | cut -d= -f2-; }
 
@@ -64,6 +68,25 @@ ok "portal: hyprland の裏方が動いている" 'pgrep -u "$user" -f xdg-deskt
 ok "Hyprspace のプラグインが載っている" 'hyprctl plugin list | grep -q Hyprspace'
 ok_now "hyprctl configerrors が空" '[ -z "$(hyprctl configerrors | tr -d "[:space:]")" ]'
 
+# 設定 (Lua) の値が効いている (読むだけ。実機でも打つ)。期待値は、Lua に移す前の hyprlang の設定と同じ
+# (strata の土台の値。上に重ねた home の値は、重ねた側の試験が見る)
+opt() { hyprctl getoption "$1" -j | jq -r '(if has("bool") then (if .bool then 1 else 0 end) else (.int // .float // .str // .custom // empty) end) | tostring'; }
+ok_now "設定: general:border_size が 2" '[ "$(opt general:border_size)" = 2 ]'
+ok_now "設定: general:layout が dwindle" '[ "$(opt general:layout)" = dwindle ]'
+ok_now "設定: decoration:rounding が 10" '[ "$(opt decoration:rounding)" = 10 ]'
+ok_now "設定: decoration:shadow:range が 4" '[ "$(opt decoration:shadow:range)" = 4 ]'
+ok_now "設定: input:kb_layout が us" '[ "$(opt input:kb_layout)" = us ]'
+ok_now "設定: input:follow_mouse が 1" '[ "$(opt input:follow_mouse)" = 1 ]'
+ok_now "設定: dwindle:preserve_split が 1" '[ "$(opt dwindle:preserve_split)" = 1 ]'
+ok_now "設定: master:new_status が master" '[ "$(opt master:new_status)" = master ]'
+ok_now "設定: animations:enabled が 1" '[ "$(opt animations:enabled)" = 1 ]'
+ok_now "設定: bind が 48 以上 (土台の分。主力機の上乗せは別)" '[ "$(hyprctl binds -j | jq length)" -ge 48 ]'
+echo "    マウスの bind: $(hyprctl binds -j | jq -c "[.[] | select(.key | test(\"mouse\")) | {key, mouse, dispatcher}]")"
+ok_now "設定: マウスの bind (移動・大きさ。bindm の 3 つ) が 3 つ以上" '[ "$(hyprctl binds -j | jq "[.[] | select(.mouse == true)] | length")" -ge 3 ]'
+# exec・exec-once・env の効き (Fix slow startup の import-environment が systemd に届く・env が子プロセスに渡る)
+ok "設定: systemd のユーザの環境に WAYLAND_DISPLAY (Fix slow startup の exec)" 'systemctl --user show-environment | grep -q "^WAYLAND_DISPLAY="'
+ok "設定: exec-once の awww-daemon が起動した" 'pgrep -u "$user" -f awww-daemon'
+
 # 日本語が打てる: GTK の入力欄 (zenity --entry) を開き、fcitx5 を有効にして nihongo → 変換 → 確定を送る
 if [ -z "$WTYPE" ] || [ -z "$ZENITY" ]; then
   echo "否  日本語が打てる (wtype か zenity が無い: WTYPE=$WTYPE ZENITY=$ZENITY)"
@@ -71,7 +94,7 @@ if [ -z "$WTYPE" ] || [ -z "$ZENITY" ]; then
 else
   out="$XDG_RUNTIME_DIR/strata-ime-test.txt"
   : > "$out"
-  hyprctl dispatch exec "sh -c '$ZENITY --entry --text=ime > $out'" >/dev/null
+  hl_exec "sh -c '$ZENITY --entry --text=ime > $out'"
   ok "日本語: 入力欄が開いた" 'hyprctl activewindow | grep -qi zenity'
   sleep 2
   ok "日本語: fcitx5 に繋がる" 'fcitx5-remote >/dev/null 2>&1'
