@@ -75,4 +75,8 @@ with subtest("Hyprland の bind・windowrule・Hyprspace (キーを送って効�
     machine.send_key("meta_l-r")
     machine.wait_until_succeeds(as_user("pgrep -u " + user + " -x rofi"), timeout=20)
     machine.send_key("esc")
+    # 後の判定 (日本語の入力欄) の邪魔にならないよう、rofi を落とし、窓を片づけ、1 番へ戻す
+    machine.execute(as_user("pkill -x rofi"))
+    clean()
+    machine.succeed(hl("hyprctl dispatch \"hl.dsp.focus({ workspace = '1' })\""))
     print(machine.execute(hl("pgrep -a awww; hyprctl getoption plugin:overview:showEmptyWorkspace -j"))[1])
