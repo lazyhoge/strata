@@ -25,6 +25,7 @@ with subtest("Hyprland の bind・windowrule・Hyprspace (キーを送って効�
     def clean():
         machine.execute(hl("for a in $(hyprctl clients -j | jq -r '.[].address'); do hyprctl dispatch \"hl.dsp.window.close({ window = 'address:$a' })\"; done; sleep 1"))
 
+    failures = []
     clean()
     machine.execute(hl("hyprctl dispatch \"hl.dsp.focus({ workspace = '1' })\""))
     kitty = '[.[] | select(.class == "kitty")]'
@@ -59,7 +60,13 @@ with subtest("Hyprland の bind・windowrule・Hyprspace (キーを送って効�
     if active != "kitty":
         machine.succeed(hl("hyprctl dispatch \"hl.dsp.focus({ window = 'class:kitty' })\""))
     machine.send_key("meta_l-c")
-    want("Super+C で窓が閉じる", "clients", kitty + " | length == 0")
+    try:
+        want("Super+C で窓が閉じる", "clients", kitty + " | length == 0", timeout=10)
+    except AssertionError:
+        # 診断: bind を経ずに同じ式を hyprctl から打つと閉じるか (bind が届かないのか、閉じる式が効かないのか)
+        print("診断: dispatch の返事:", machine.execute(hl("hyprctl dispatch \"hl.dsp.window.close()\""))[1])
+        print("診断: 窓が閉じたか:", machine.execute(hl("sleep 3; hyprctl clients -j | jq -c '[.[] | .class]'; hyprctl binds -j | jq -c '[.[] | select(.key == \"C\" or .key == \"c\") | {key, modmask, dispatcher, arg}]'"))[1])
+        failures.append("Super+C で窓が閉じる")
 
     # 残りの windowrule (kitty の class を変えて開く)
     machine.execute(hl("hyprctl dispatch \"hl.dsp.exec_cmd('kitty --class nm-connection-editor')\""))
@@ -72,3 +79,4 @@ with subtest("Hyprland の bind・windowrule・Hyprspace (キーを送って効�
     machine.wait_until_succeeds(as_user("pgrep -u " + user + " -x rofi"), timeout=20)
     machine.send_key("esc")
     print(machine.execute(hl("pgrep -a awww; hyprctl getoption plugin:overview:showEmptyWorkspace -j"))[1])
+    assert not failures, "効かなかった: " + ", ".join(failures)
