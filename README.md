@@ -193,6 +193,7 @@ den の aspect が、機能 (`den/features/<名前>.nix`) と組 (`den/profiles/
 | `strata.hyprland.{terminal,browser,fileManager}` | home | `kitty`・`vivaldi`・`nautilus` | Hyprland が名指しするアプリ。キーバインド (Super+Q・B・F) と環境変数 `TERMINAL`・`BROWSER` に効く |
 | `strata.hyprland.cursorSize` | home | `24` | カーソルの大きさ。Hyprland の `env` (`XCURSOR_SIZE`・`HYPRCURSOR_SIZE`)・`hyprctl setcursor`・`home.pointerCursor`・GTK の設定に効く |
 | `strata.hyprland.waybarExtraStyle` | home | `""` | waybar の CSS (`style.css`) の末尾に足す CSS。空なら `style.css` のまま (`programs.waybar.style` は 1 つしか取れず、上に重ねる側が足せないための口) |
+| `strata.hyprland.plugins` | home | `[ ]` | Hyprland に読ませるプラグイン (`hl.plugin.load` で設定の先頭近くで読む)。strata が Hyprspace を足す。`wayland.windowManager.hyprland.plugins` は使えない (assertion で止まる。下の「Hyprland の設定は Lua」) |
 
 ESP の場所は `boot.loader.efi.efiSysMountPoint` で決めます (機械の aspect の `nixos` に書く)。
 nix の gc などの値は `trusted-users` (リスト型で、利用者の値に足し合わさる) を除いて `lib.mkDefault` です。利用者の設定で上書きできます。flakes の有効化は `strata.core` が持ち、押しつけます。
@@ -233,6 +234,7 @@ nix の gc などの値は `trusted-users` (リスト型で、利用者の値に
 | home | `strata.git.signingKey = "…";` | git の SSH 署名。既定は null (署名しない)。組は鍵のパスを決めない |
 | home | `strata.hyprland.{terminal,browser,fileManager}` | Hyprland が名指しするアプリ (既定は `kitty`・`vivaldi`・`nautilus`) |
 | home | `strata.hyprland.{cursorSize,waybarExtraStyle}` | カーソルの大きさ (既定 24)・waybar の CSS に足す分 (既定は空) |
+| home | `strata.hyprland.plugins` | 読ませるプラグイン (既定は空。strata が Hyprspace を足す) |
 
 ```nix
 # 機械の aspect: 標準のデスクトップ (GNOME) に、Hyprland の項目と zsh を足す
@@ -307,7 +309,10 @@ OS の分は機械の aspect が、home の分はユーザの aspect が選ぶ�
 **上に重ねる書き方** (機械ごとの分は、`strata.hyprland` を `includes` に持つ自分の機能に書く):
 
 - 値の口は上の表の `strata.hyprland.*` だけです。それ以外は home-manager の option の合成で足します (`wayland.windowManager.hyprland.extraConfig`・`programs.waybar.settings.mainBar`・`home.packages`・`home.sessionVariables` など)
-- `extraConfig` の順は `lib.mkOrder` で決まります。strata の分は 2 つの塊 (900: 既定の `monitor=` まで、1100: GUI の `monitors.conf` を読む行から後) で、**既定の順 (1000) で書いた分は 2 つの間に入ります** (モニタの定義を、既定の `monitor=` の後・`monitors.conf` の前に置くため)。キーバインドなど `$mainMod` を使う分は `lib.mkAfter` で末尾に足します (`$mainMod` は strata の塊で定義されます)
+- Hyprland の設定は **Lua** (`~/.config/hypr/hyprland.lua`) です。`extraConfig` には Lua を書きます (`hl.bind(…)`・`hl.window_rule({…})`・`hl.monitor({…})` など。書き方は Hyprland の wiki の Lua の節)。hyprlang (`hyprland.conf`) の文は通りません
+- `extraConfig` の順は `lib.mkOrder` で決まります。strata の分は 2 つの塊 (900: 既定の `hl.monitor` まで、1100: GUI の `monitors.lua` を読む行から後) で、**既定の順 (1000) で書いた分は 2 つの間に入ります** (モニタの定義を、既定の `hl.monitor` の後・`monitors.lua` の前に置くため)。キーバインドなど Lua の変数 `mainMod` を使う分は `lib.mkAfter` で末尾に足します (`mainMod` は strata の塊で定義されます)
+- プラグインは `strata.hyprland.plugins` に足します。`wayland.windowManager.hyprland.plugins` は使えません (home-manager の Lua の設定は、プラグインを起動後に `hyprctl plugin load` で読むため、設定を最初に評価する時点ではプラグインの値が「知らない値」の誤りになります)。プラグインの値は、strata の補助 `plugin_config("<プラグイン>", { 値の名前 = 値 })` で書きます (読み込み前・`--verify-config` では黙って飛ばします。入ったことは `hyprctl getoption plugin:<プラグイン>:<値の名前>` で見ます)。プラグインの関数を bind に使うときは `function() hl.plugin.<名前空間>.<関数>() end` の形です (Hyprspace は `hl.plugin.overview.toggle`)
+- `hyprctl dispatch` は、Lua の設定の Hyprland では式を取ります (`hyprctl dispatch "hl.dsp.exec_cmd('firefox')"`)。hyprlang の `dispatch exec firefox` や `hyprctl keyword` は使えません
 - waybar は `settings.mainBar` の属性の形です (リストの形で足すと別のバーが増えます)。`modules-right` は strata の分が `lib.mkBefore` (`network` まで)・`lib.mkAfter` (`custom/powermenu`・`tray`) なので、既定の順で足したモジュールは `network` と `custom/powermenu` の間に入ります。CSS は `strata.hyprland.waybarExtraStyle` に書きます
 - rofi の端末は `programs.rofi.terminal` に書けば上書きできます (strata の値は `lib.mkDefault`)
 
@@ -326,7 +331,7 @@ GNOME は残るので、ログイン画面 (GDM) の歯車でセッションを 
 | `Super+1`..`0` | ワークスペースの切り替え (`Shift` 付きで窓を移す) |
 | `Print` / `Super+Shift+S` | 範囲を選んでスクリーンショット |
 
-画面の解像度や配置は `nwg-displays` で設定します (`~/.config/hypr/monitors.conf` に書き出され、Nix の管理外で残ります)。
+画面の解像度や配置は `nwg-displays` で設定します (`~/.config/hypr/monitors.lua` に書き出され、Nix の管理外で残ります。`monitors.conf` も並べて書かれますが、Lua の設定は読みません)。
 
 ## 層の間の約束 (OS の側が用意するもの)
 
@@ -453,6 +458,7 @@ CHANGELOG.md                               変更履歴 (壊す変更)
 tests/den-cases.nix                        評価の試験と VM 試験のための試験用の機械・home (出力には混ぜない)
 tests/den-consumer/                        使う側の見本 (別の flake が strata を読む形。check.sh)
 tests/fixtures/hardware-configuration.nix  評価用の機械が使う仮の hardware
+tests/hyprland-verify-config.nix            生成した Hyprland の設定 (Lua) をその世代の `Hyprland --verify-config` に通す検査 (checks.hyprland-config-*。lib.hyprlandVerifyConfig で使う側も使える)
 tests/session/verify.sh                    ログインした Hyprland のセッションを項目ごとに判定する (apps.verify-session。2 つの VM の試験と実機が共有)
 tests/nixos-session.nix                    NixOS の VM 試験 (packages.test-nixos-session)
 tests/nixos-minimal.nix                    NixOS の VM 試験 (packages.test-nixos-minimal。組 minimal)
@@ -550,7 +556,7 @@ home-manager の設定は同じものを使え、`strata.hostOs = "genericLinux"
 
 VM の試験は、どちらも同じ判定 (`tests/session/verify.sh`) を使います。判定の項目は、Hyprland が動く・セッションの種類が wayland・
 `SSH_AUTH_SOCK` が `$XDG_RUNTIME_DIR/gcr/ssh`・`ssh-add` が agent と話せる・`hyprland-session.target`・waybar・cliphist・hyprpolkitagent・udiskie が active・
-portal の ScreenCast が答える (裏方が無いと 0 が返るので、0 でないことまで見る)・Hyprland の portal の裏方が動く・Hyprspace が載っている・`hyprctl configerrors` が空・失敗したユーザの unit が無い・
+portal の ScreenCast が答える (裏方が無いと 0 が返るので、0 でないことまで見る)・Hyprland の portal の裏方が動く・Hyprspace が載っている・`hyprctl configerrors` が空・設定 (Lua) の値が効いている (`BINDS=1` のとき、Super+Q・Space・G・Shift+3・Tab・C のキーを実際に送って窓・ワークスペース・overview の予約領域が動くことと、windowrule の大きさも見る。VM の試験が付ける)・失敗したユーザの unit が無い・
 日本語が打てる (GTK の入力欄で `nihongo` → 変換 → 確定が「日本語」になる) です。否が 1 つでもあれば失敗します。
 
 **実機でも同じ判定を打てます。** Hyprland にログインした後、端末で次を打ちます (NixOS でも Ubuntu でも同じ。2 つの VM の試験も、この入口を通しています)。
