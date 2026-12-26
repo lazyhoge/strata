@@ -13,7 +13,7 @@ Hyprland 0.57 は hyprlang (`hyprland.conf`) を読まなくなり、NixOS 26.11
 - **プラグインは `strata.hyprland.plugins` に足してください。** `wayland.windowManager.hyprland.plugins` に足すと assertion で止まります (理由は README の「上に重ねる書き方」)。プラグインの値 (`plugin:overview:… = …`) は `plugin_config("overview", { … })` で書きます
 - **GUI の画面設定は `monitors.conf` から `monitors.lua` に変わります。** nwg-displays は `monitors.lua` も書き (0.4.3・0.5.0 で確かめた)、Lua の設定は `monitors.conf` を読めません。今ある `monitors.conf` の中身は自動では移りません (nwg-displays で書き直す)。`monitors.lua` が無いと設定がエラーになるので、home-manager の適用が空のファイルを置きます
 - **`hyprctl dispatch` は式を取ります。** `hyprctl dispatch exit` は `hyprctl dispatch "hl.dsp.exit()"`、`hyprctl keyword` は 0.57 で無くなりました。自分のスクリプトで呼んでいるなら直してください
-- Hyprspace の bind (`Super+Tab`) は Lua の関数 `hl.plugin.overview.toggle()` を呼びます。nixpkgs 26.05 の Hyprspace はこの関数を持たないので、strata が小さな patch を当てます (26.11 の Hyprspace は持っているので当たりません)
+- Hyprspace の bind (`Super+Tab`) は Lua の関数 `hl.plugin.overview.toggle()` を呼びます。nixpkgs 26.05 の Hyprspace はこの関数も、Lua の設定で入れられる値 (`plugin_config` で書く `showEmptyWorkspace` など) も持たないので、strata が patch を当てます (26.11 の Hyprspace は新しい口で持っているので当たりません)
 - `source = ~/.config/hypr/colors` (hyprlang の変数の置き場) は Hyprland のどの設定からも使われていなかったので外しました (ファイルは残ります)
 - 足したもの: `strata.hyprland.plugins`、検査 `hyprland-config-desktop-hyprland`・`hyprland-config-tuned`・`hyprland-config-selftest` (生成した設定をその世代の `Hyprland --verify-config` に通す。壊れた設定が落ちることも見る)、`lib.hyprlandVerifyConfig`、`tests/session/verify.sh` の `BINDS=1` (キーを実際に送って bind・windowrule・Hyprspace を見る。VM の試験が付ける)、waybar の電源メニュー (Logout) を Lua の式に
 
