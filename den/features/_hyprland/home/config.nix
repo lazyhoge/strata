@@ -20,18 +20,28 @@
       #   0.55 の CRenderPass::simplify() は alpha 1.0 の要素の opaqueRegion を
       #   下の面から抜くため、一覧を開くとウィンドウが枠だけ残してくり抜かれる。
       #   上流 PR (KZDKM/Hyprspace#238, 777d73b) と同じく alpha を 0.999 にして
-      #   避ける。PR が取り込まれて nixpkgs が上がったらこの上書きは外す。
-      plugins = [
-        (pkgs.hyprlandPlugins.hyprspace.overrideAttrs (old: {
-          postPatch = (old.postPatch or "") + ''
-            substituteInPlace src/Render.cpp \
-              --replace-fail 'renderdata.alpha                = 1.F;' \
-                             'renderdata.alpha                = 0.999F;' \
-              --replace-fail 'renderdata.alpha                            = 1.F;' \
-                             'renderdata.alpha                            = 0.999F;'
-          '';
-        }))
-      ];
+      #   避ける。nixpkgs 26.11 の版 (2026-10-30) には入っているので、それより古い版だけに当てる。
+      #   外す条件: nixpkgs 26.05 で使わなくなったら、上書きごと消す。
+      plugins =
+        let
+          inherit (pkgs.hyprlandPlugins) hyprspace;
+        in
+        [
+          (
+            if lib.versionOlder hyprspace.version "0-unstable-2026-10-30" then
+              hyprspace.overrideAttrs (old: {
+                postPatch = (old.postPatch or "") + ''
+                  substituteInPlace src/Render.cpp \
+                    --replace-fail 'renderdata.alpha                = 1.F;' \
+                                   'renderdata.alpha                = 0.999F;' \
+                    --replace-fail 'renderdata.alpha                            = 1.F;' \
+                                   'renderdata.alpha                            = 0.999F;'
+                '';
+              })
+            else
+              hyprspace
+          )
+        ];
       # 順 (lib.mkOrder): この上に重ねる側が、既定の順 (1000) で書いたものは、下の 2 つの塊の間に入る。
       # つまり「既定の monitor= の後、GUI の monitors.conf を読む前」。末尾に足したいものは lib.mkAfter で書く。
       extraConfig = lib.mkMerge [
