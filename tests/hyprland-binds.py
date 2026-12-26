@@ -32,6 +32,15 @@ with subtest("Hyprland の bind・windowrule・Hyprspace (キーを送って効�
     machine.send_key("meta_l-q")
     want("Super+Q で端末が開く", "clients", "(" + kitty + " | length) >= 1")
     want("windowrule: kitty は浮いて 600x500", "clients", kitty + " | all(.floating and .size == [600,500])")
+
+    # 残りの windowrule (kitty の class を変えて開く)。kitty は全画面にした後の窓を、次の窓の初期の状態に引き継ぐらしく (guess)、
+    # 後ろに回すと窓の大きさが 600x500 の規則より先に最大化の状態になって落ちた。全画面の試験より前に見る
+    for cls, size in [("nm-connection-editor", "[900,600]"), ("strata-sysmon", "[1100,700]")]:
+        machine.succeed(hl("hyprctl dispatch \"hl.dsp.exec_cmd('kitty -o confirm_os_window_close=0 --class " + cls + "')\""))
+        want("windowrule: " + cls + " は浮いて " + size, "clients", '[.[] | select(.class == "' + cls + '")] | length >= 1 and all(.floating and .size == ' + size + ")")
+        machine.succeed(hl("hyprctl dispatch \"hl.dsp.window.close({ window = 'class:" + cls + "' })\""))
+        want("  " + cls + " の窓が閉じた", "clients", '[.[] | select(.class == "' + cls + '")] | length == 0')
+    machine.succeed(hl("hyprctl dispatch \"hl.dsp.focus({ window = 'class:kitty' })\""))
     machine.send_key("meta_l-spc")
     want("Super+Space で浮きが戻る", "clients", kitty + " | all(.floating | not)")
     machine.send_key("meta_l-g")
@@ -62,15 +71,6 @@ with subtest("Hyprland の bind・windowrule・Hyprspace (キーを送って効�
     machine.succeed(hl("hyprctl dispatch \"hl.dsp.focus({ window = 'class:kitty' })\""))
     machine.send_key("meta_l-shift-c")
     want("Super+Shift+C で窓が落ちる (SIGKILL)", "clients", kitty + " | length == 0")
-
-    # 残りの windowrule (kitty の class を変えて開く)
-    # 別の空のワークスペースで開く (Super+Q の kitty を落とした 3 番の後始末の状態に左右されない)
-    machine.succeed(hl("hyprctl dispatch \"hl.dsp.focus({ workspace = '5' })\""))
-    machine.execute(hl("hyprctl dispatch \"hl.dsp.exec_cmd('kitty --class nm-connection-editor')\""))
-    want("windowrule: nm-connection-editor は浮いて 900x600", "clients", '[.[] | select(.class == "nm-connection-editor")] | length >= 1 and all(.floating and .size == [900,600])')
-    machine.execute(hl("hyprctl dispatch \"hl.dsp.exec_cmd('kitty --class strata-sysmon')\""))
-    want("windowrule: strata-sysmon は浮いて 1100x700", "clients", '[.[] | select(.class == "strata-sysmon")] | length >= 1 and all(.floating and .size == [1100,700])')
-    clean()
 
     machine.send_key("meta_l-r")
     machine.wait_until_succeeds(as_user("pgrep -u " + user + " -x rofi"), timeout=20)
