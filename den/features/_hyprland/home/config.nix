@@ -76,6 +76,35 @@ in
                         HyprlandAPI::addLuaFunction(pHandle, "overview", "open", luaDispatcherWrapper<::dispatchOpenOverview>);
                         HyprlandAPI::addLuaFunction(pHandle, "overview", "close", luaDispatcherWrapper<::dispatchCloseOverview>);
                     }'
+                # 設定の値 (plugin:overview:…) も、Lua の設定では addConfigValue (旧い口) が false を返して登録されず、hl.config で入れられない。
+                # 新しい口 addConfigValueV2 で、数の値 (INT・FLOAT。色と exitKey は除く) を Lua のときだけ登録し、読むときもそちらから読む。
+                # 登録の行は、上流が addConfigValue で書いた既定値から、ここで生成する (上流が値を足したら一緒に増える)。
+                sed -n 's/^ *HyprlandAPI::addConfigValue(pHandle, "\(plugin:overview:[A-Za-z]*\)", Hyprlang::INT{\([0-9-]*\)});.*/g_luaInts.emplace_back(makeShared<Config::Values::CIntValue>("\1", "", \2)); HyprlandAPI::addConfigValueV2(pHandle, g_luaInts.back());/p' src/main.cpp > src/LuaValues.inc
+                sed -n 's/^ *HyprlandAPI::addConfigValue(pHandle, "\(plugin:overview:[A-Za-z]*\)", Hyprlang::FLOAT{\([0-9.-]*\)});.*/g_luaFloats.emplace_back(makeShared<Config::Values::CFloatValue>("\1", "", \2)); HyprlandAPI::addConfigValueV2(pHandle, g_luaFloats.back());/p' src/main.cpp >> src/LuaValues.inc
+                test "$(wc -l < src/LuaValues.inc)" -ge 25
+                substituteInPlace src/main.cpp \
+                  --replace-fail 'template <typename T>
+                T getConfigValueOr(const std::string& name, const T& fallback) {' 'static std::vector<SP<Config::Values::CIntValue>> g_luaInts;
+                static std::vector<SP<Config::Values::CFloatValue>> g_luaFloats;
+                template <typename T>
+                T getConfigValueOr(const std::string& name, const T& fallback) {
+                    if (Config::mgr() && Config::mgr()->type() == Config::CONFIG_LUA) {
+                        if constexpr (std::is_same_v<T, Hyprlang::INT>) {
+                            for (const auto& v : g_luaInts)
+                                if (name == v->name()) return v->value();
+                        } else if constexpr (std::is_same_v<T, Hyprlang::FLOAT>) {
+                            for (const auto& v : g_luaFloats)
+                                if (name == v->name()) return v->value();
+                        }
+                        return fallback;
+                    }' \
+                  --replace-fail '    g_pConfigReloadHook = Event::bus()' '    if (Config::mgr() && Config::mgr()->type() == Config::CONFIG_LUA) {
+                #include "LuaValues.inc"
+                    }
+                    g_pConfigReloadHook = Event::bus()' \
+                  --replace-fail '#include <hyprland/src/config/ConfigManager.hpp>' '#include <hyprland/src/config/ConfigManager.hpp>
+                #include <hyprland/src/config/values/types/IntValue.hpp>
+                #include <hyprland/src/config/values/types/FloatValue.hpp>'
               '';
             })
           else
