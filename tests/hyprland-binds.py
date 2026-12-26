@@ -42,6 +42,64 @@ with subtest("Hyprland の bind・windowrule・Hyprspace (キーを送って効�
         machine.succeed(hl("hyprctl dispatch \"hl.dsp.window.close({ window = 'class:" + cls + "' })\""))
         want("  " + cls + " の窓が閉じた", "clients", '[.[] | select(.class == "' + cls + '")] | length == 0')
     machine.succeed(hl("hyprctl dispatch \"hl.dsp.focus({ window = 'class:kitty' })\""))
+    # マウスのドラッグ (bindm 相当): QEMU の usb-tablet に、修飾キーを押したまま、ボタンを押す・動かす・離すを送る。
+    # 見ること: 動かしている間に at (移動) か size (大きさ) が変わり、離したあとにポインタを動かしても変わらない (離す処理が効いている)
+    import json, time
+    mon = json.loads(machine.succeed(hl("hyprctl monitors -j | jq -c '.[0] | {width, height}'")))
+
+    def qmp(events):
+        client = machine.qmp_client
+        assert client is not None
+        client.send("input-send-event", {"events": events})
+
+    def k(qcode, down):
+        return {"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": qcode}}}
+
+    def b(button, down):
+        return {"type": "btn", "data": {"down": down, "button": button}}
+
+    def pointer(px, py):
+        qmp([
+            {"type": "abs", "data": {"axis": "x", "value": int(px * 32767 / mon["width"])}},
+            {"type": "abs", "data": {"axis": "y", "value": int(py * 32767 / mon["height"])}},
+        ])
+
+    def geom():
+        return json.loads(machine.succeed(hl("hyprctl clients -j | jq -c '[.[] | select(.class == \"kitty\")][0] | {at, size}'")))
+
+    def drag(desc, mod, button, dx, dy, field):
+        g0 = geom()
+        cx = g0["at"][0] + g0["size"][0] // 2
+        cy = g0["at"][1] + g0["size"][1] // 2
+        print("ドラッグ:", desc, g0)
+        pointer(cx, cy)
+        time.sleep(1)
+        qmp([k(mod, True)])
+        qmp([b(button, True)])
+        time.sleep(0.3)
+        for i in range(1, 11):
+            pointer(cx + dx * i // 10, cy + dy * i // 10)
+            time.sleep(0.1)
+        time.sleep(0.5)
+        g1 = geom()
+        qmp([b(button, False)])
+        qmp([k(mod, False)])
+        time.sleep(0.5)
+        g2 = geom()
+        # 離したあとにポインタを動かす
+        for (x, y) in [(cx + dx + 80, cy + dy + 60), (cx - 50, cy), (cx, cy + 90)]:
+            pointer(min(max(x, 5), mon["width"] - 5), min(max(y, 5), mon["height"] - 5))
+            time.sleep(0.2)
+        time.sleep(0.5)
+        g3 = geom()
+        print("  動かしている間:", g1, " 離した直後:", g2, " 離した後に動かした:", g3)
+        assert g1[field] != g0[field], desc + ": " + field + " が変わらなかった: " + str((g0, g1))
+        assert g3 == g2, desc + ": 離したあとにポインタを動かすと変わった (離す処理が効いていない): " + str((g2, g3))
+
+    drag("Super+左ドラッグで窓が動く", "meta_l", "left", 120, 60, "at")
+    drag("Super+右ドラッグで大きさが変わる", "meta_l", "right", 100, 80, "size")
+    drag("Alt+左ドラッグで大きさが変わる", "alt", "left", -90, -70, "size")
+
     machine.send_key("meta_l-spc")
     want("Super+Space で浮きが戻る", "clients", kitty + " | all(.floating | not)")
     machine.send_key("meta_l-g")

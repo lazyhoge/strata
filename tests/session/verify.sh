@@ -82,7 +82,7 @@ ok_now "設定: master:new_status が master" '[ "$(opt master:new_status)" = ma
 ok_now "設定: animations:enabled が 1" '[ "$(opt animations:enabled)" = 1 ]'
 ok_now "設定: bind が 48 以上 (土台の分。主力機の上乗せは別)" '[ "$(hyprctl binds -j | jq length)" -ge 48 ]'
 # Lua の bind は、mouse = true を付けても binds -j の mouse が true にならない (0.55.4 は mouse の指定を読まず、ドラッグの解放は dispatcher の側が受ける)。キーで数える
-ok_now "設定: マウスの bind (Super+左・右ドラッグと Alt+右ドラッグ) が 3 つ" '[ "$(hyprctl binds -j | jq "[.[] | select(.key | startswith(\"mouse:\"))] | length")" = 3 ]'
+ok_now "設定: マウスの bind (Super+左・右ドラッグと Alt+左ドラッグ) が 3 つ" '[ "$(hyprctl binds -j | jq "[.[] | select(.key | startswith(\"mouse:\"))] | length")" = 3 ]'
 # exec・exec-once・env の効き (Fix slow startup の import-environment が systemd に届く・env が子プロセスに渡る)
 ok "設定: systemd のユーザの環境に WAYLAND_DISPLAY (Fix slow startup の exec)" 'systemctl --user show-environment | grep -q "^WAYLAND_DISPLAY="'
 ok "設定: exec-once の awww-daemon が起動した" 'pgrep -u "$user" -f awww-daemon'

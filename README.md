@@ -556,7 +556,7 @@ home-manager の設定は同じものを使え、`strata.hostOs = "genericLinux"
 
 VM の試験は、どちらも同じ判定 (`tests/session/verify.sh`) を使います。判定の項目は、Hyprland が動く・セッションの種類が wayland・
 `SSH_AUTH_SOCK` が `$XDG_RUNTIME_DIR/gcr/ssh`・`ssh-add` が agent と話せる・`hyprland-session.target`・waybar・cliphist・hyprpolkitagent・udiskie が active・
-portal の ScreenCast が答える (裏方が無いと 0 が返るので、0 でないことまで見る)・Hyprland の portal の裏方が動く・Hyprspace が載っている・`hyprctl configerrors` が空・設定 (Lua) の値が効いている (`BINDS=1` のとき、Super+Q・Space・G・Shift+3・Tab・C のキーを実際に送って窓・ワークスペース・overview の予約領域が動くことと、windowrule の大きさも見る。VM の試験が付ける)・失敗したユーザの unit が無い・
+portal の ScreenCast が答える (裏方が無いと 0 が返るので、0 でないことまで見る)・Hyprland の portal の裏方が動く・Hyprspace が載っている・`hyprctl configerrors` が空・設定 (Lua) の値が効いている (`BINDS=1` のとき、Super+Q・Space・G・Shift+3・Tab・C のキーを実際に送って窓・ワークスペース・overview の予約領域が動くことと、windowrule の大きさも見る。VM の試験が付ける)。VM の試験は、マウスのドラッグ (Super+左で移動・Super+右と Alt+左で大きさ) も、仮想のタブレットに送って、離したあとに変わらないことまで見る・失敗したユーザの unit が無い・
 日本語が打てる (GTK の入力欄で `nihongo` → 変換 → 確定が「日本語」になる) です。否が 1 つでもあれば失敗します。
 
 **実機でも同じ判定を打てます。** Hyprland にログインした後、端末で次を打ちます (NixOS でも Ubuntu でも同じ。2 つの VM の試験も、この入口を通しています)。
