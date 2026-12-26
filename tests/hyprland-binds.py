@@ -25,7 +25,6 @@ with subtest("Hyprland の bind・windowrule・Hyprspace (キーを送って効�
     def clean():
         machine.execute(hl("for a in $(hyprctl clients -j | jq -r '.[].address'); do hyprctl dispatch \"hl.dsp.window.close({ window = 'address:$a' })\"; done; sleep 1"))
 
-    failures = []
     clean()
     machine.execute(hl("hyprctl dispatch \"hl.dsp.focus({ workspace = '1' })\""))
     kitty = '[.[] | select(.class == "kitty")]'
@@ -54,19 +53,15 @@ with subtest("Hyprland の bind・windowrule・Hyprspace (キーを送って効�
     machine.send_key("meta_l-tab")
     want("Hyprspace: もう一度 Super+Tab で閉じる", "monitors", "([.[0].reserved[]] | add) == " + machine.succeed("cat /tmp/reserved-before").strip())
 
-    # overview を閉じたあとのフォーカスを見る (Hyprspace が窓のフォーカスを戻すか)。戻っていなければ印を出し、窓にフォーカスを当ててから確かめる
-    active = machine.succeed(hl("hyprctl activewindow -j | jq -r .class")).strip()
-    print("overview のあとの前面の窓の class:", repr(active))
-    if active != "kitty":
-        machine.succeed(hl("hyprctl dispatch \"hl.dsp.focus({ window = 'class:kitty' })\""))
+    # Super+C (閉じる要求) と Super+Shift+C (SIGKILL)。kitty は閉じる要求を、確認の設定が無いと無視することがあるので、
+    # 閉じる側は確認を切った kitty (別の class) で見る。Super+Q の kitty は Super+Shift+C で落とす
+    machine.succeed(hl("hyprctl dispatch \"hl.dsp.exec_cmd('kitty -o confirm_os_window_close=0 --class strata-close')\""))
+    want("閉じる試験用の窓が開いて前面になる", "activewindow", '.class == "strata-close"')
     machine.send_key("meta_l-c")
-    try:
-        want("Super+C で窓が閉じる", "clients", kitty + " | length == 0", timeout=10)
-    except AssertionError:
-        # 診断: bind を経ずに同じ式を hyprctl から打つと閉じるか (bind が届かないのか、閉じる式が効かないのか)
-        print("診断: dispatch の返事:", machine.execute(hl("hyprctl dispatch \"hl.dsp.window.close()\""))[1])
-        print("診断: 窓が閉じたか:", machine.execute(hl("sleep 3; hyprctl clients -j | jq -c '[.[] | .class]'; hyprctl binds -j | jq -c '[.[] | select(.key == \"C\" or .key == \"c\") | {key, modmask, dispatcher, arg}]'"))[1])
-        failures.append("Super+C で窓が閉じる")
+    want("Super+C で窓が閉じる", "clients", '[.[] | select(.class == "strata-close")] | length == 0')
+    machine.succeed(hl("hyprctl dispatch \"hl.dsp.focus({ window = 'class:kitty' })\""))
+    machine.send_key("meta_l-shift-c")
+    want("Super+Shift+C で窓が落ちる (SIGKILL)", "clients", kitty + " | length == 0")
 
     # 残りの windowrule (kitty の class を変えて開く)
     machine.execute(hl("hyprctl dispatch \"hl.dsp.exec_cmd('kitty --class nm-connection-editor')\""))
@@ -79,4 +74,3 @@ with subtest("Hyprland の bind・windowrule・Hyprspace (キーを送って効�
     machine.wait_until_succeeds(as_user("pgrep -u " + user + " -x rofi"), timeout=20)
     machine.send_key("esc")
     print(machine.execute(hl("pgrep -a awww; hyprctl getoption plugin:overview:showEmptyWorkspace -j"))[1])
-    assert not failures, "効かなかった: " + ", ".join(failures)
