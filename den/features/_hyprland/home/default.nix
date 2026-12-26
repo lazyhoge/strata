@@ -54,6 +54,14 @@ in
       default = "";
       description = "waybar の CSS (style.css) の末尾に足す CSS。programs.waybar.style は path か文字列のどちらか 1 つしか取れず、上に重ねる側が足せないための口。空なら style.css をそのまま使う。";
     };
+    plugins = lib.mkOption {
+      type = lib.types.listOf lib.types.package;
+      default = [ ];
+      description = ''
+        Hyprland のプラグイン (Hyprland 本体と同じビルドに対してコンパイルされたもの。pkgs.hyprlandPlugins から取る)。strata が入れる分 (hyprspace) に、利用者が足す。
+        設定 (Lua) の中の hl.plugin.load で読ませる。wayland.windowManager.hyprland.plugins は使わない (assertion で止まる。理由は config.nix の頭の説明)。
+      '';
+    };
   };
 
   config = {
@@ -82,8 +90,9 @@ in
       systemd.enable = true;
       # 26.05 で既定が "lua" に変わった。home.stateVersion が 24.11 のうちは
       # 暗黙に "hyprlang" のままだが、その暗黙の分岐に設定の解釈を預けたくない。
-      # config.nix の extraConfig は hyprlang で書いてあるので明示して固定する。
-      configType = "hyprlang";
+      # config.nix の extraConfig は Lua で書いてあるので明示して固定する。
+      # Hyprland 0.57 は hyprlang (.conf) を読めず、Lua だけ。0.55 は両方読める (26.05 のまま Lua に移した。2026-12-27)。
+      configType = "lua";
     };
 
     home.packages = with pkgs; [
@@ -98,17 +107,18 @@ in
       wl-clipboard # clipboard manager
       kitty
       networkmanagerapplet # nm-connection-editor (waybar の network から開く)
-      nwg-displays # 画面の解像度・リフレッシュレート・配置の GUI (書き出し先は下の monitors.conf)
+      nwg-displays # 画面の解像度・リフレッシュレート・配置の GUI (書き出し先は下の monitors.lua)
     ];
 
-    # nwg-displays は Hyprland では ~/.config/hypr/monitors.conf を書き出すだけで、
-    # 効かせるには Hyprland 側で source する必要がある (config.nix の Monitor 節)。
-    # source 先が無いと Hyprland が設定エラーを出すので、空のファイルを用意しておく。
+    # nwg-displays は Hyprland では ~/.config/hypr/monitors.conf (hyprlang) と monitors.lua (hl.monitor の表。0.4.3・0.5.0 とも) を書き出すだけで、
+    # 効かせるには Hyprland 側で読む必要がある (config.nix の require("monitors"))。読むのは monitors.lua だけ (Lua の設定は hyprlang を読めない)。
+    # 読む先が無いと Hyprland が設定エラーを出すので、空のファイルを用意しておく。
     # Nix の管理外の可変ファイルとして残す (GUI の結果を固定したくなったら
     # config.nix の monitor 行に移して、このファイルは空に戻す)。
-    home.activation.hyprMonitorsConf = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    # 旧い monitors.conf (hyprlang の時代の書き出し先) は触らない。
+    home.activation.hyprMonitorsLua = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       run mkdir -p "${config.xdg.configHome}/hypr"
-      [ -e "${config.xdg.configHome}/hypr/monitors.conf" ] || run touch "${config.xdg.configHome}/hypr/monitors.conf"
+      [ -e "${config.xdg.configHome}/hypr/monitors.lua" ] || run touch "${config.xdg.configHome}/hypr/monitors.lua"
     '';
   };
 }
