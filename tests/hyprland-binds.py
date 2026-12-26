@@ -19,7 +19,7 @@ with subtest("Hyprland の bind・windowrule・Hyprspace (キーを送って効�
         try:
             machine.wait_until_succeeds(hl("hyprctl " + cmd + " -j | jq -e " + shlex.quote(expr)), timeout=timeout)
         except Exception:
-            print(machine.execute(hl("hyprctl clients -j | jq -c '.[] | {class, floating, size, workspace: .workspace.id, fullscreen}'; hyprctl activeworkspace -j | jq -c .id; hyprctl monitors -j | jq -c '.[] | {name, reserved}'; hyprctl binds -j | jq length"))[1])
+            print(machine.execute(hl("hyprctl clients -j | jq -c '.[] | {class, floating, size, at, workspace: .workspace.id, fullscreen, fullscreenClient, pinned, tags}'; hyprctl activeworkspace -j | jq -c .id; hyprctl monitors -j | jq -c '.[] | {name, reserved}'; hyprctl binds -j | jq length"))[1])
             raise AssertionError(desc)
 
     def clean():
@@ -64,6 +64,8 @@ with subtest("Hyprland の bind・windowrule・Hyprspace (キーを送って効�
     want("Super+Shift+C で窓が落ちる (SIGKILL)", "clients", kitty + " | length == 0")
 
     # 残りの windowrule (kitty の class を変えて開く)
+    # 別の空のワークスペースで開く (Super+Q の kitty を落とした 3 番の後始末の状態に左右されない)
+    machine.succeed(hl("hyprctl dispatch \"hl.dsp.focus({ workspace = '5' })\""))
     machine.execute(hl("hyprctl dispatch \"hl.dsp.exec_cmd('kitty --class nm-connection-editor')\""))
     want("windowrule: nm-connection-editor は浮いて 900x600", "clients", '[.[] | select(.class == "nm-connection-editor")] | length >= 1 and all(.floating and .size == [900,600])')
     machine.execute(hl("hyprctl dispatch \"hl.dsp.exec_cmd('kitty --class strata-sysmon')\""))
