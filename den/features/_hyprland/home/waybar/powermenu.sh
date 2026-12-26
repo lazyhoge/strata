@@ -16,8 +16,19 @@ chosen=$(printf '%s\n' Logout Reboot Shutdown |
   rofi -dmenu -i -no-custom -no-show-icons -l 3 -p Power \
     -theme-str 'panel { children: [ "inputbar", "message", "listview" ]; }' "$@")
 
+# Lua の設定の Hyprland では、hyprctl dispatch は hl.dispatch(<式>) として評価される (hyprlang の「dispatch exit」は通らない)。
+# 適用の直後は、動いている Hyprland が前の (hyprlang の) 設定のままなので、そちらでは古い書き方にも戻す。
+# 外す条件: hyprlang の設定の Hyprland が動くことが無くなったら (Hyprland 0.57 に上げたあと) 古い書き方の分を消す。
+hypr_exit() {
+  out=$(hyprctl dispatch 'hl.dsp.exit()' 2>&1)
+  case "$out" in
+  ok*) ;;
+  *) hyprctl dispatch exit ;;
+  esac
+}
+
 case "$chosen" in
-Logout) hyprctl dispatch exit ;;
+Logout) hypr_exit ;;
 Reboot) systemctl reboot ;;
 Shutdown) systemctl poweroff ;;
 esac
