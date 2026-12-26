@@ -136,8 +136,8 @@ in
                 };
                 programs.rofi.terminal = "tuned-terminal";
                 wayland.windowManager.hyprland.extraConfig = lib.mkMerge [
-                  "# tuned-monitor"
-                  (lib.mkAfter "# tuned-after")
+                  "-- tuned-monitor"
+                  (lib.mkAfter "-- tuned-after")
                 ];
                 programs.waybar.settings.mainBar = {
                   modules-right = [ "custom/tuned" ];
