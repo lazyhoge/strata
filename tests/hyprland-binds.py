@@ -33,10 +33,11 @@ with subtest("Hyprland の bind・windowrule・Hyprspace (キーを送って効�
     want("Super+Q で端末が開く", "clients", "(" + kitty + " | length) >= 1")
     want("windowrule: kitty は浮いて 600x500", "clients", kitty + " | all(.floating and .size == [600,500])")
 
-    # 残りの windowrule (kitty の class を変えて開く)。kitty は全画面にした後の窓を、次の窓の初期の状態に引き継ぐらしく (guess)、
-    # 後ろに回すと窓の大きさが 600x500 の規則より先に最大化の状態になって落ちた。全画面の試験より前に見る
+    # 残りの windowrule (kitty の class を変えて開く)。
+    # 2 つ目以降の kitty が、窓の大きさの規則より先に最大化の状態で出て落ちた (原因は未確認)。
+    # 最大化にならないよう remember_window_size=no と --start-as=normal を付ける
     for cls, size in [("nm-connection-editor", "[900,600]"), ("strata-sysmon", "[1100,700]")]:
-        machine.succeed(hl("hyprctl dispatch \"hl.dsp.exec_cmd('kitty -o confirm_os_window_close=0 --class " + cls + "')\""))
+        machine.succeed(hl("hyprctl dispatch \"hl.dsp.exec_cmd('kitty -o confirm_os_window_close=0 -o remember_window_size=no --start-as=normal --class " + cls + "')\""))
         want("windowrule: " + cls + " は浮いて " + size, "clients", '[.[] | select(.class == "' + cls + '")] | length >= 1 and all(.floating and .size == ' + size + ")")
         machine.succeed(hl("hyprctl dispatch \"hl.dsp.window.close({ window = 'class:" + cls + "' })\""))
         want("  " + cls + " の窓が閉じた", "clients", '[.[] | select(.class == "' + cls + '")] | length == 0')
@@ -64,7 +65,7 @@ with subtest("Hyprland の bind・windowrule・Hyprspace (キーを送って効�
 
     # Super+C (閉じる要求) と Super+Shift+C (SIGKILL)。kitty は閉じる要求を、確認の設定が無いと無視することがあるので、
     # 閉じる側は確認を切った kitty (別の class) で見る。Super+Q の kitty は Super+Shift+C で落とす
-    machine.succeed(hl("hyprctl dispatch \"hl.dsp.exec_cmd('kitty -o confirm_os_window_close=0 --class strata-close')\""))
+    machine.succeed(hl("hyprctl dispatch \"hl.dsp.exec_cmd('kitty -o confirm_os_window_close=0 -o remember_window_size=no --start-as=normal --class strata-close')\""))
     want("閉じる試験用の窓が開いて前面になる", "activewindow", '.class == "strata-close"')
     machine.send_key("meta_l-c")
     want("Super+C で窓が閉じる", "clients", '[.[] | select(.class == "strata-close")] | length == 0')
